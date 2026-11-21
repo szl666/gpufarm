@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gpufarm"
+version = "0.1.0"
+description = "Hold GPUs, run a queue of tasks on them without releasing cards, and bring killed jobs back (Slurm or bare GPU boxes)"
+requires-python = ">=3.8"
+dependencies = []
+
+[project.scripts]
+gpufarm = "gpufarm.cli:main"
+
+[tool.setuptools]
+packages = ["gpufarm", "gpufarm.backends"]

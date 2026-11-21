@@ -1,0 +1,21 @@
+{
+ "name": "kvrh-pm-f3",
+ "note": "one fold of one arm; resume-only once it has a checkpoint",
+ "vars": {"arm": "mb-log_kvrh-pm", "task": "matbench_log_kvrh", "fold": "3"},
+ "command": ["bash", "{code}/experiments/matbench/run_matbench_task.sh", "{arm}", "{task}",
+             "--deterministic", "--xg-pool", "mean", "--weight-decay", "0.3"],
+ "env": {"MB_FOLDS": "{fold}", "MB_SEED": "123", "MB_DATA_ROOT": "{data}/prepared-c6k12",
+         "MB_OUT_ROOT": "{runs}"},
+ "gpus": 1,
+ "time": "14:00:00",
+ "done_when": ["{runs}/{arm}/{task}/fold-{fold}/test_predictions.json"],
+ "resume_from": "{runs}/{arm}/{task}/fold-{fold}/last-state.pt",
+ "fresh": true,
+ "fingerprint": {"file": "{runs}/{arm}/{task}/ARGS.txt", "line": 1,
+                 "expect": "ARGS: tier=medium seed=123 --deterministic --xg-pool mean --weight-decay 0.3"},
+ "migrate": {
+  "sync": ["{runs}/{arm}/{task}/ARGS.txt", "{runs}/{arm}/{task}/fold-{fold}"],
+  "verify": ["{data}/prepared-c6k12/{task}/graphs.npz",
+             "{data}/prepared-c6k12/{task}/fold-{fold}/samples.parquet"]
+ }
+}

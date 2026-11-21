@@ -1,0 +1,13 @@
+{
+ "name": "band_gap__pbe",
+ "note": "a farm task: any worker may run it; it must resume from its own checkpoint",
+ "command": ["bash", "{code}/run_task.sh", "{name}", "--epochs", "300"],
+ "env": {"OMP_NUM_THREADS": "8"},
+ "priority": 10,
+ "est_seconds": 21600,
+ "requires": ["{data}/datasets/band_gap__pbe.parquet",
+              {"path": "{data}/structures", "manifest": "MANIFEST.json"}],
+ "depends_on": [],
+ "max_attempts": 3,
+ "progress_files": ["{runs}/{name}/last-state.pt"]
+}

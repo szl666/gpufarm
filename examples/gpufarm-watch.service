@@ -1,0 +1,16 @@
+# Workstation watchdog as a systemd *user* service (survives logout with
+# `loginctl enable-linger $USER`).  Install:
+#   cp examples/gpufarm-watch.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now gpufarm-watch
+# Logs: journalctl --user -u gpufarm-watch -f
+[Unit]
+Description=gpufarm cross-site watchdog (restart keepalive daemons, migrate stuck jobs)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 %h/gpufarm/bin/gpufarm --config %h/.config/gpufarm/config.json watch
+Restart=always
+RestartSec=60
+
+[Install]
+WantedBy=default.target

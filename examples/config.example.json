@@ -1,0 +1,73 @@
+# gpufarm 配置示例：三种站点各一个 + 工作站看门狗。
+# 同一份文件部署到每台机器（~/.config/gpufarm/config.json）和工作站；
+# 每个进程用 --site 选自己那一节。# 和 // 都可以写注释（整行或行尾）。
+{
+  "default_site": "clusterA",
+  "sites": {
+
+    # ---- 1. Slurm 集群，提交过滤器只接受 GPU 数（拒绝 --cpus-per-task / --mem）
+    "clusterA": {
+      "scheduler": "slurm",
+      "ssh": "clusterA",                       # 工作站上 ~/.ssh/config 里的别名
+      "root": "~/gpufarm-state",               # 队列/作业注册表/日志/锁；所有节点可见的盘
+      "python": "/usr/bin/python3",            # 跑 gpufarm 本身（只用标准库）
+      "gpufarm_bin": "$HOME/gpufarm/bin/gpufarm",
+      "config_path": "$HOME/.config/gpufarm/config.json",
+      "env_setup": "source $HOME/miniconda3/etc/profile.d/conda.sh && conda activate train",
+      "vars": {"code": "~/project", "runs": "~/runs", "data": "~/data"},
+      "slurm": {
+        "partition": "gpu",
+        "allow_cpus_per_task": false,
+        "allow_mem": false,
+        # 有限时限才能被回填；超时不要紧，keepalive 会从检查点续
+        "default_time": "1-00:00:00",
+        # 节点 CPU 被占满时空卡也起不了作业：每个 GPU 作业要 16 核
+        "cpus_per_gpu_job": 16
+      },
+      "fleet": {
+        "worker_prefix": "gfw-",
+        "walltime": "7-00:00:00",
+        "runner": "~/project/run_task.sh",     # 没写 command 的任务用 bash runner <task>
+        "require_paths": ["~/miniconda3/envs/train/bin/python"],
+        "idle_policy": "hold"
+      },
+      "keepalive": {"interval": 300},
+      "orphans": {"patterns": ["python .*train\\.py", "python .*infer\\.py"]}
+    },
+
+    # ---- 2. 登录节点会收割 ssh 断开后留下的进程：守护进程挂进自己的作业里跑
+    "clusterB": {
+      "scheduler": "slurm",
+      "ssh": "clusterB",
+      "root": "~/gpufarm-state",
+      "python": "/usr/bin/python3",
+      "gpufarm_bin": "$HOME/gpufarm/bin/gpufarm",
+      "config_path": "$HOME/.config/gpufarm/config.json",
+      "vars": {"code": "~/project", "runs": "~/runs", "data": "~/data"},
+      "slurm": {"partition": "gpu", "allow_cpus_per_task": false, "allow_mem": false},
+      "daemons": {"mode": "in-job"},
+      "fleet": {"idle_policy": "match-work", "idle_exit_minutes": 30}
+    },
+
+    # ---- 3. 没有调度器的 GPU 服务器
+    "box": {
+      "scheduler": "local",
+      "ssh": "box",
+      "root": "~/gpufarm-state",
+      "python": "/usr/bin/python3",
+      "gpufarm_bin": "$HOME/gpufarm/bin/gpufarm",
+      "config_path": "$HOME/.config/gpufarm/config.json",
+      "vars": {"code": "~/project", "runs": "~/runs", "data": "~/data"},
+      "local": {"gpus": [0, 1, 2, 3, 4, 5], "busy_mem_mib": 1000}
+    }
+  },
+
+  # ---- 工作站：每 10 分钟看一遍各站点；排队超过 90 分钟就迁到后备站点
+  "watch": {
+    "sites": ["clusterA", "clusterB", "box"],
+    "fallback": {"clusterA": ["box"]},
+    "pending_limit": "90m",
+    "interval": "10m",
+    "daemons": ["keepalive"]
+  }
+}
