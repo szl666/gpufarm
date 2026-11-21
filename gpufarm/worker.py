@@ -325,7 +325,12 @@ class Worker:
             return "released"
         record.setdefault("error", f"exit code {rc}")
         att = self.q.fail(name, record)
-        self.say(f"{name} 失败（{record['error']}，attempt {att}）——不退出，继续下一个")
+        cap = self.q.max_attempts_for(spec)
+        if att >= cap:
+            self.say(f"{name} 失败（{record['error']}，attempt {att}/{cap}）——已停放，worker 不退出、"
+                     f"继续占卡。日志 {logf}；修好后执行 gpufarm requeue {name} 即可续算")
+        else:
+            self.say(f"{name} 失败（{record['error']}，attempt {att}/{cap}）——不退出，稍后重试")
         return "failed"
 
     # ---------------------------------------------------------------- loop

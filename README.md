@@ -61,6 +61,19 @@ gpufarm requeue band_gap            # 失败满 max_attempts 的任务，修好�
 
 被 SIGTERM、抢占、停滞而停下的任务一律**释放而不是记失败**，所以任务自己必须能从检查点续跑。
 
+**调试一个任务**：任务出错后不释放节点，改完代码后续算。
+
+```bash
+gpufarm add mytask --max-attempts 1 -- bash '{code}/run_task.sh' '{name}'   # 1 次：出错就停放，不自动重试
+gpufarm control --target 1 && gpufarm claim                                   # 起一个 worker
+# …出错了：worker 日志提示「已停放」，卡继续占着
+tail -f ~/gpufarm-state/logs/tasks/mytask.log                                 # 看报错
+# …改代码（脚本每次都是重新启动的，worker 不用重启）；要改命令或参数用 gpufarm add mytask --replace ...
+gpufarm requeue mytask                                                        # 一个轮询周期（idle_poll）内重新开跑
+```
+
+前提有两条：一是脚本自己能从检查点续跑（模板见 `examples/run_task.sh`）；二是 `idle_policy` 为 `hold`（默认值，`match-work` 下空闲 `idle_exit_minutes` 分钟后会退出）。默认 `max_attempts` 是 3，worker 会立刻重试，你还没改完就把次数用光了，所以调试时设成 1。`job add` 保活作业不适合这种场景：作业出错后调度器作业就结束了，节点会被释放。
+
 **多卡任务**：`gpufarm task submit <task> --gpus 4 --time 2-00:00:00` 会先把任务挂起（worker 领不走），再注册成一个保活作业，作业内用 `task exec` 认领并运行。队列始终只有一个认领者、一份结果，被杀了也会自动重投。
 
 ## 用法二：单个长作业被杀自动重跑
